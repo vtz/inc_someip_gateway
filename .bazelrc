@@ -18,12 +18,6 @@ common --http_connector_attempts=10
 common --http_connector_retry_max_timeout=1s
 common --http_timeout_scaling=2.0
 
-# Java Language Configuration
-build --java_language_version=17
-build --tool_java_language_version=17
-build --java_runtime_version=remotejdk_17
-build --tool_java_runtime_version=remotejdk_17
-
 # Import central S-CORE toolchain configuration
 try-import %workspace%/score.bazelrc/score_toolchain.bazelrc
 
@@ -48,15 +42,15 @@ common:score-linux-aarch64 --repo_env=TARGET_ARCH=aarch64
 
 common --credential_helper=*.qnx.com=%workspace%/.github/tools/qnx_credential_helper.py
 
-# Force linux-sandbox to integration test execution only.
-# All integration tests have to have "integration_test" in their rule name,
-# otherwise they will be executed without sandboxing, which is not desired.
-# QEMU-based integration tests must run in linux-sandbox because they modify
-# network interfaces and IP configuration. Use this config for those runs:
+# QEMU tests change network interfaces and IP configuration, so they must run in
+# linux-sandbox. The rule only matches tests named *integration_test* or *tc8_conformance*.
+# qemu-integration is defined under build: (not test:) so that "bazel build", as used
+# by the cache maintenance workflow, accepts it too. "bazel test" inherits it.
+# Usage:
 #   bazel test --config=qemu-integration //...
-test:qemu-integration --strategy_regexp='^Testing .*(integration_test|tc8_conformance).*=linux-sandbox'
-test:qemu-integration --//quality/integration_testing/flags:linux_backend=qemu
-test:qemu-integration --run_under=@score_itf//scripts:run_under_qemu
+build:qemu-integration --strategy_regexp='^Testing .*(integration_test|tc8_conformance).*=linux-sandbox'
+build:qemu-integration --//quality/integration_testing/flags:linux_backend=qemu
+build:qemu-integration --run_under=@score_itf//scripts:run_under_qemu
 test:score-qnx-x86_64 --strategy_regexp='^Testing .*(integration_test|tc8_conformance).*=linux-sandbox'
 test:score-qnx-x86_64 --run_under=@score_itf//scripts:run_under_qemu
 test:score-qnx-aarch64 --strategy_regexp='^Testing .*(integration_test|tc8_conformance).*=linux-sandbox'
@@ -104,12 +98,17 @@ common --features=-treat_warnings_as_errors
 common --features=external_include_paths
 
 # S-CORE Base Libraries and Communication Configuration
-common --@score_baselibs//score/json:base_library=nlohmann
 common --@score_baselibs//score/mw/log/flags:KRemote_Logging=False
 
 # unshare /dev/shm and /tmp, gateway_ipc_binding tests create files in there and concurrent test runs would influence each other
 test --sandbox_tmpfs_path=/dev/shm
 test --sandbox_tmpfs_path=/tmp
+
+# Configure JDK for //:license.check.license_check
+build --java_language_version=25
+build --tool_java_language_version=25
+build --java_runtime_version=remotejdk_25
+build --tool_java_runtime_version=remotejdk_25
 
 # Coverage settings
 import %workspace%/coverage.bazelrc
